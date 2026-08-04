@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101813">
+  <title>Archivum — Library Management</title>
+  <style>
+    :root {
+      --ink: #18201b;
+      --muted: #6f776f;
+      --paper: #f4f0e7;
+      --surface: rgba(255, 253, 247, .86);
+      --line: rgba(26, 43, 32, .12);
+      --forest: #183f2b;
+      --forest-2: #285d42;
+      --mint: #b9e7c9;
+      --gold: #d49a3a;
+      --danger: #ad493d;
+      --shadow: 0 22px 60px rgba(24, 48, 34, .11);
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 85% 5%, rgba(212, 154, 58, .14), transparent 28rem),
+        radial-gradient(circle at 15% 85%, rgba(40, 93, 66, .11), transparent 30rem),
+        var(--paper);
+      font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    ::selection { color: white; background: var(--forest-2); }
+
+    .grain {
+      position: fixed; inset: 0; pointer-events: none; z-index: 20; opacity: .18;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.07'/%3E%3C/svg%3E");
+    }
+
+    .app-shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar {
+      position: fixed; inset: 0 auto 0 0; width: 264px; z-index: 10;
+      display: flex; flex-direction: column; padding: 31px 22px 22px;
+      color: #edf7f0; overflow: hidden;
+      background: linear-gradient(155deg, #0d2117 0%, #173c29 60%, #10281c 100%);
+    }
+    .sidebar::after {
+      content: ""; position: absolute; width: 280px; height: 280px; border: 1px solid rgba(185,231,201,.12);
+      border-radius: 50%; bottom: -130px; right: -135px; box-shadow: 0 0 0 38px rgba(185,231,201,.025), 0 0 0 76px rgba(185,231,201,.018);
+    }
+    .brand { display: flex; align-items: center; gap: 13px; position: relative; z-index: 1; }
+    .brand-mark {
+      width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+      color: #163b28; background: var(--mint); box-shadow: inset 0 0 0 1px rgba(255,255,255,.42);
+    }
+    .brand-mark svg { width: 23px; }
+    .brand-name { font-family: Georgia, serif; font-size: 22px; letter-spacing: -.4px; }
+    .brand-sub { color: rgba(237,247,240,.52); text-transform: uppercase; font-size: 9px; letter-spacing: 2.1px; margin-top: -2px; }
+    .nav-label { margin: 51px 13px 13px; color: rgba(237,247,240,.38); text-transform: uppercase; font-size: 10px; font-weight: 700; letter-spacing: 1.8px; }
+    .nav { display: grid; gap: 7px; position: relative; z-index: 1; }
+    .nav-btn {
+      appearance: none; border: 0; color: rgba(237,247,240,.64); background: transparent; width: 100%;
+      display: flex; align-items: center; gap: 13px; padding: 12px 14px; border-radius: 13px; text-align: left; transition: .25s ease;
+    }
+    .nav-btn svg { width: 19px; height: 19px; }
+    .nav-btn:hover { color: white; background: rgba(255,255,255,.055); transform: translateX(2px); }
+    .nav-btn.active { color: white; background: rgba(185,231,201,.12); box-shadow: inset 0 0 0 1px rgba(185,231,201,.1); }
+    .nav-btn.active svg { color: var(--mint); }
+    .sidebar-note {
+      margin-top: auto; position: relative; z-index: 1; padding: 16px; border-radius: 16px;
+      background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.07);
+    }
+    .note-kicker { color: var(--mint); font-size: 10px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; }
+    .note-copy { margin-top: 6px; color: rgba(237,247,240,.62); font-family: Georgia, serif; font-size: 14px; line-height: 1.45; }
+
+    main { grid-column: 2; min-width: 0; padding: 35px clamp(24px, 4vw, 62px) 70px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 35px; }
+    .mobile-menu { display: none; }
+    .eyebrow { color: var(--forest-2); text-transform: uppercase; font-size: 10px; font-weight: 800; letter-spacing: 2px; }
+    h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: clamp(33px, 4vw, 53px); letter-spacing: -2px; line-height: 1; margin: 7px 0 0; }
+    .date-pill { display: flex; align-items: center; gap: 11px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.42); color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .date-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--forest-2); box-shadow: 0 0 0 5px rgba(40,93,66,.1); }
+
+    .view { display: none; animation: enter .45s cubic-bezier(.2,.75,.25,1); }
+    .view.active { display: block; }
+    @keyframes enter { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+
+    .hero {
+      overflow: hidden; min-height: 255px; position: relative; border-radius: 30px; padding: clamp(28px, 4vw, 48px);
+      display: flex; align-items: center; color: white; background: linear-gradient(115deg, #173d2a, #285d42);
+      box-shadow: 0 25px 70px rgba(24,63,43,.2);
+    }
+    .hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 45%, rgba(0,0,0,.08)); }
+    .hero-copy { max-width: 590px; z-index: 1; }
+    .hero-kicker { color: var(--mint); text-transform: uppercase; font-size: 10px; letter-spacing: 2.2px; font-weight: 800; }
+    .hero h2 { margin: 13px 0 13px; font: 500 clamp(27px, 3vw, 42px)/1.12 Georgia, serif; letter-spacing: -1.1px; }
+    .hero p { margin: 0; color: rgba(255,255,255,.66); max-width: 490px; }
+    .hero-orbit { position: absolute; right: clamp(20px, 7vw, 105px); top: 50%; width: 175px; height: 175px; transform: translateY(-50%); border: 1px solid rgba(255,255,255,.16); border-radius: 50%; }
+    .hero-orbit::before, .hero-orbit::after { content: ""; position: absolute; border: 1px solid rgba(255,255,255,.09); border-radius: 50%; }
+    .hero-orbit::before { inset: 22px; }
+    .hero-orbit::after { inset: 46px; background: rgba(185,231,201,.08); }
+    .hero-book { position: absolute; inset: 55px; display: grid; place-items: center; color: var(--mint); z-index: 2; }
+    .hero-book svg { width: 38px; }
+    .spark { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 18px var(--gold); animation: float 4s ease-in-out infinite; }
+    .spark.s1 { top: 18px; left: 78px; }.spark.s2 { right: -4px; bottom: 55px; animation-delay: -1.5s; }.spark.s3 { left: 8px; bottom: 26px; animation-delay: -.5s; }
+    @keyframes float { 50% { transform: translateY(-8px); opacity: .55; } }
+
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; margin: 20px 0; }
+    .stat-card { border-radius: var(--radius); padding: 21px; background: var(--surface); border: 1px solid rgba(255,255,255,.72); box-shadow: 0 10px 40px rgba(24,48,34,.055); }
+    .stat-top { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .stat-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: rgba(40,93,66,.09); color: var(--forest-2); }
+    .stat-icon svg { width: 17px; }
+    .stat-value { margin-top: 16px; font: 500 31px/1 Georgia, serif; letter-spacing: -1px; }
+    .stat-hint { color: #949b95; font-size: 11px; margin-top: 7px; }
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(280px, .75fr); gap: 20px; }
+
+    .panel { background: var(--surface); border: 1px solid rgba(255,255,255,.8); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+    .panel-head { padding: 22px 24px 17px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .panel-title { margin: 0; font: 500 20px/1.2 Georgia, serif; }
+    .panel-sub { color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .text-btn { border: 0; background: transparent; color: var(--forest-2); font-size: 12px; font-weight: 700; padding: 5px; }
+    .loan-list { padding: 0 16px 15px; }
+    .loan-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 13px; align-items: center; padding: 12px 8px; border-top: 1px solid var(--line); }
+    .book-tile { width: 38px; height: 47px; border-radius: 5px 9px 9px 5px; display: grid; place-items: center; color: rgba(255,255,255,.78); background: linear-gradient(145deg, #2b6547, #173a28); box-shadow: inset 3px 0 rgba(255,255,255,.12), 0 5px 12px rgba(20,50,34,.17); }
+    .book-tile svg { width: 15px; }
+    .row-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+    .row-meta { color: var(--muted); font-size: 11px; margin-top: 3px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 99px; font-size: 10px; font-weight: 750; text-transform: capitalize; background: rgba(40,93,66,.1); color: var(--forest-2); }
+    .status.overdue { color: var(--danger); background: rgba(173,73,61,.09); }
+    .status.returned { color: var(--muted); background: rgba(111,119,111,.1); }
+    .activity-card { padding: 25px; background: linear-gradient(150deg, #fffdf8, #f6f0e4); min-height: 100%; }
+    .availability-ring { width: 158px; height: 158px; margin: 22px auto; border-radius: 50%; display: grid; place-items: center; position: relative; background: conic-gradient(var(--forest-2) calc(var(--pct) * 1%), #dfded7 0); }
+    .availability-ring::after { content: ""; position: absolute; inset: 13px; border-radius: 50%; background: #faf7f0; }
+    .ring-copy { z-index: 1; text-align: center; }
+    .ring-value { font: 500 32px/1 Georgia, serif; }
+    .ring-label { color: var(--muted); font-size: 10px; margin-top: 5px; }
+    .legend { border-top: 1px solid var(--line); padding-top: 17px; display: grid; gap: 10px; }
+    .legend-row { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .legend-row strong { color: var(--ink); }
+
+    .section-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+    .section-heading h2 { margin: 0; font: 500 clamp(27px,3vw,37px)/1 Georgia, serif; letter-spacing: -1px; }
+    .section-heading p { color: var(--muted); margin: 8px 0 0; font-size: 12px; }
+    .toolbar-actions { display: flex; align-items: center; gap: 10px; }
+    .search { position: relative; }
+    .search svg { width: 17px; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #858c86; }
+    .search input { width: min(280px, 30vw); border: 1px solid var(--line); outline: 0; padding: 11px 15px 11px 40px; border-radius: 13px; color: var(--ink); background: rgba(255,255,255,.65); transition: .2s; }
+    .search input:focus { border-color: rgba(40,93,66,.45); box-shadow: 0 0 0 4px rgba(40,93,66,.08); }
+    .primary-btn, .secondary-btn { border: 0; border-radius: 13px; padding: 11px 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 12px; transition: .2s ease; }
+    .primary-btn { background: var(--forest); color: white; box-shadow: 0 8px 20px rgba(24,63,43,.18); }
+    .primary-btn:hover { background: #22553a; transform: translateY(-1px); }
+    .secondary-btn { color: var(--forest); background: rgba(40,93,66,.08); }
+    .primary-btn svg, .secondary-btn svg { width: 16px; }
+
+    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 17px; }
+    .catalog-card { position: relative; overflow: hidden; min-height: 252px; border-radius: 22px; padding: 20px; background: var(--surface); border: 1px solid rgba(255,255,255,.82); box-shadow: 0 12px 34px rgba(24,48,34,.07); transition: transform .25s, box-shadow .25s; }
+    .catalog-card:hover { transform: translateY(-4px); box-shadow: 0 20px 45px rgba(24,48,34,.12); }
+    .card-index { position: absolute; right: -5px; top: -15px; font: 70px/1 Georgia, serif; color: rgba(24,63,43,.035); }
+    .cover { width: 58px; height: 77px; border-radius: 6px 11px 11px 6px; display: grid; place-items: center; color: rgba(255,255,255,.8); background: var(--cover); box-shadow: inset 5px 0 rgba(255,255,255,.12), 0 8px 18px rgba(24,48,34,.18); }
+    .cover span { font: 600 21px Georgia, serif; }
+    .catalog-title { margin-top: 17px; font: 600 17px/1.25 Georgia, serif; min-height: 42px; }
+    .catalog-author { color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 15px; }
+    .copies { color: var(--muted); font-size: 10px; }
+    .copies strong { display: block; color: var(--ink); font-size: 13px; }
+    .icon-btn { border: 0; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: var(--muted); background: rgba(111,119,111,.08); transition: .2s; }
+    .icon-btn:hover { color: var(--danger); background: rgba(173,73,61,.09); }
+    .icon-btn svg { width: 15px; }
+
+    .member-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(285px,1fr)); gap: 17px; }
+    .member-card { padding: 20px; border-radius: 22px; background: var(--surface); border: 1px solid rgba(255,255,255,.82); box-shadow: 0 12px 34px rgba(24,48,34,.06); }
+    .member-top { display: flex; align-items: flex-start; justify-content: space-between; }
+    .avatar { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; color: white; background: linear-gradient(145deg, var(--forest-2), #173a28); font: 600 16px Georgia, serif; }
+    .member-name { margin: 14px 0 2px; font: 600 18px Georgia, serif; }
+    .member-id { color: var(--muted); font-size: 10px; letter-spacing: .6px; }
+    .contact { margin-top: 15px; display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .contact-row { display: flex; gap: 9px; align-items: center; min-width: 0; color: var(--muted); font-size: 11px; }
+    .contact-row svg { width: 14px; flex: 0 0 auto; color: var(--forest-2); }
+    .contact-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .circulation-layout { display: grid; grid-template-columns: minmax(300px,.72fr) minmax(0,1.28fr); gap: 20px; align-items: start; }
+    .issue-card { padding: 25px; }
+    .issue-card .panel-title { font-size: 24px; }
+    .field { margin-top: 18px; }
+    .field label { display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-bottom: 7px; }
+    .field input, .field select { width: 100%; border: 1px solid var(--line); outline: 0; border-radius: 12px; padding: 12px 13px; color: var(--ink); background: rgba(255,255,255,.72); }
+    .field input:focus, .field select:focus { border-color: rgba(40,93,66,.45); box-shadow: 0 0 0 4px rgba(40,93,66,.07); }
+    .issue-card .primary-btn { width: 100%; margin-top: 21px; padding: 13px; }
+    .table-wrap { overflow: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 590px; }
+    th { color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; text-align: left; padding: 12px 20px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    td { padding: 15px 20px; border-bottom: 1px solid var(--line); font-size: 12px; }
+    tr:last-child td { border-bottom: 0; }
+    .return-btn { border: 0; border-radius: 9px; padding: 7px 10px; color: var(--forest); background: rgba(40,93,66,.09); font-size: 10px; font-weight: 750; }
+
+    .empty { padding: 45px 20px; text-align: center; color: var(--muted); grid-column: 1 / -1; }
+    .empty-icon { width: 48px; height: 48px; margin: auto auto 12px; display: grid; place-items: center; border-radius: 15px; color: var(--forest-2); background: rgba(40,93,66,.08); }
+    .empty-icon svg { width: 22px; }
+    .empty strong { display: block; color: var(--ink); font: 500 17px Georgia, serif; margin-bottom: 4px; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; opacity: 0; pointer-events: none; background: rgba(7,20,13,.55); backdrop-filter: blur(8px); transition: .25s; }
+    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+    .modal { width: min(480px,100%); max-height: 90vh; overflow-y: auto; padding: 28px; border-radius: 25px; background: #faf7f0; box-shadow: 0 35px 100px rgba(0,0,0,.3); transform: translateY(14px) scale(.98); transition: .25s; }
+    .modal-backdrop.open .modal { transform: none; }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+    .modal h3 { margin: 0; font: 500 28px Georgia, serif; letter-spacing: -.7px; }
+    .modal p { color: var(--muted); margin: 5px 0 0; font-size: 12px; }
+    .close-btn { border: 0; background: rgba(111,119,111,.1); width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
+    .close-btn svg { width: 16px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    .form-grid .wide { grid-column: 1 / -1; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 24px; }
+
+    .toast-stack { position: fixed; right: 24px; bottom: 24px; z-index: 80; display: grid; gap: 10px; }
+    .toast { min-width: 280px; max-width: 370px; padding: 14px 16px; border-radius: 14px; color: white; background: #173c29; box-shadow: 0 18px 50px rgba(0,0,0,.2); display: flex; align-items: center; gap: 10px; animation: toastIn .3s ease; }
+    .toast.error { background: #843d35; }
+    .toast svg { width: 18px; flex: 0 0 auto; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } }
+
+    .skeleton { border-radius: 10px; background: linear-gradient(90deg,#e8e5dc 25%,#f5f2eb 50%,#e8e5dc 75%); background-size: 200% 100%; animation: shimmer 1.3s infinite; }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    @media (max-width: 1080px) {
+      .stats { grid-template-columns: repeat(2,1fr); }
+      .dashboard-grid, .circulation-layout { grid-template-columns: 1fr; }
+      .hero-orbit { opacity: .55; right: 30px; }
+    }
+    @media (max-width: 760px) {
+      .app-shell { display: block; }
+      .sidebar { width: 254px; transform: translateX(-100%); transition: .3s ease; box-shadow: 25px 0 70px rgba(0,0,0,.25); }
+      body.menu-open .sidebar { transform: none; }
+      main { padding: 24px 17px 55px; }
+      .mobile-menu { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 13px; background: rgba(255,255,255,.5); color: var(--forest); }
+      .mobile-menu svg { width: 19px; }
+      .topbar { align-items: flex-start; }
+      .topbar-title { flex: 1; }
+      .date-pill { display: none; }
+      .hero { min-height: 280px; }
+      .hero-copy { max-width: 77%; }
+      .hero-orbit { right: -78px; opacity: .4; }
+      .section-toolbar { align-items: flex-start; flex-direction: column; }
+      .toolbar-actions { width: 100%; }
+      .search { flex: 1; }
+      .search input { width: 100%; }
+    }
+    @media (max-width: 480px) {
+      .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+      .stat-card { padding: 16px; }
+      .stat-value { font-size: 26px; }
+      .hero { padding: 27px 22px; }
+      .hero-copy { max-width: 92%; }
+      .hero-orbit { display: none; }
+      .toolbar-actions { flex-wrap: wrap; }
+      .toolbar-actions .primary-btn { width: 100%; }
+      .form-grid { grid-template-columns: 1fr; }
+      .form-grid .wide { grid-column: auto; }
+      .modal { padding: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grain"></div>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" data-icon="book-open"></div>
+        <div><div class="brand-name">Archivum</div><div class="brand-sub">Library desk</div></div>
+      </div>
+      <div class="nav-label">Workspace</div>
+      <nav class="nav">
+        <button class="nav-btn active" data-view="dashboard"><span data-icon="grid"></span>Overview</button>
+        <button class="nav-btn" data-view="books"><span data-icon="books"></span>Book catalogue</button>
+        <button class="nav-btn" data-view="members"><span data-icon="users"></span>Members</button>
+        <button class="nav-btn" data-view="circulation"><span data-icon="repeat"></span>Circulation</button>
+      </nav>
+      <div class="sidebar-note"><div class="note-kicker">A quiet thought</div><div class="note-copy">“A library is infinity under a roof.”</div></div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <button class="mobile-menu" aria-label="Open menu" data-icon="menu"></button>
+        <div class="topbar-title"><div class="eyebrow">Library management</div><h1 id="pageTitle">Good day.</h1></div>
+        <div class="date-pill"><span class="date-dot"></span><span id="today"></span></div>
+      </header>
+
+      <section class="view active" id="dashboardView">
+        <div class="hero">
+          <div class="hero-copy"><div class="hero-kicker">The collection, at a glance</div><h2>Every great journey begins with a page.</h2><p>Keep your catalogue, members, and circulation flowing from one beautifully considered space.</p></div>
+          <div class="hero-orbit"><span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span><div class="hero-book" data-icon="book-open"></div></div>
+        </div>
+        <div class="stats">
+          <article class="stat-card"><div class="stat-top"><span>Total titles</span><span class="stat-icon" data-icon="books"></span></div><div class="stat-value" id="totalTitles">—</div><div class="stat-hint">In the catalogue</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Total copies</span><span class="stat-icon" data-icon="layers"></span></div><div class="stat-value" id="totalCopies">—</div><div class="stat-hint">Across all editions</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Members</span><span class="stat-icon" data-icon="users"></span></div><div class="stat-value" id="totalMembers">—</div><div class="stat-hint">Registered readers</div></article>
+          <article class="stat-card"><div class="stat-top"><span>On loan</span><span class="stat-icon" data-icon="repeat"></span></div><div class="stat-value" id="activeLoans">—</div><div class="stat-hint">Currently circulating</div></article>
+        </div>
+        <div class="dashboard-grid">
+          <section class="panel"><div class="panel-head"><div><h3 class="panel-title">Recent circulation</h3><div class="panel-sub">The latest activity across your library</div></div><button class="text-btn" data-go="circulation">View all →</button></div><div class="loan-list" id="recentLoans"></div></section>
+          <section class="panel activity-card"><h3 class="panel-title">Collection health</h3><div class="panel-sub">Live availability of your books</div><div class="availability-ring" id="availabilityRing" style="--pct:0"><div class="ring-copy"><div class="ring-value" id="availabilityPct">0%</div><div class="ring-label">available now</div></div></div><div class="legend"><div class="legend-row"><span>Ready to borrow</span><strong id="availableCount">0</strong></div><div class="legend-row"><span>In circulation</span><strong id="borrowedCount">0</strong></div></div></section>
+        </div>
+      </section>
+
+      <section class="view" id="booksView">
+        <div class="section-toolbar"><div class="section-heading"><h2>Book catalogue</h2><p>Curate and explore every title in your collection.</p></div><div class="toolbar-actions"><label class="search"><span data-icon="search"></span><input id="bookSearch" type="search" placeholder="Search title, author or ISBN"></label><button class="primary-btn" data-modal="bookModal"><span data-icon="plus"></span>Add a book</button></div></div>
+        <div class="catalog-grid" id="bookGrid"></div>
+      </section>
+
+      <section class="view" id="membersView">
+        <div class="section-toolbar"><div class="section-heading"><h2>Library members</h2><p>The readers who bring your collection to life.</p></div><div class="toolbar-actions"><label class="search"><span data-icon="search"></span><input id="memberSearch" type="search" placeholder="Search members"></label><button class="primary-btn" data-modal="memberModal"><span data-icon="plus"></span>Add a member</button></div></div>
+        <div class="member-grid" id="memberGrid"></div>
+      </section>
+
+      <section class="view" id="circulationView">
+        <div class="section-toolbar"><div class="section-heading"><h2>Circulation desk</h2><p>Issue and return books with a clear audit trail.</p></div></div>
+        <div class="circulation-layout">
+          <form class="panel issue-card" id="issueForm"><div class="eyebrow">New transaction</div><h3 class="panel-title">Issue a book</h3><div class="panel-sub">Pair an available title with a registered member.</div><div class="field"><label for="issueBook">Book</label><select id="issueBook" required><option value="">Choose an available book</option></select></div><div class="field"><label for="issueMember">Member</label><select id="issueMember" required><option value="">Choose a member</option></select></div><button class="primary-btn" type="submit"><span data-icon="arrow-up-right"></span>Confirm issue</button></form>
+          <section class="panel"><div class="panel-head"><div><h3 class="panel-title">Transaction history</h3><div class="panel-sub">All member loans, returns, and due dates</div></div><span class="status" id="transactionCount">0 records</span></div><div class="table-wrap"><table><thead><tr><th>Book</th><th>Member</th><th>Issued</th><th>Due date</th><th>Status</th><th></th></tr></thead><tbody id="transactionTable"></tbody></table></div></section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="bookModal"><div class="modal"><div class="modal-head"><div><h3>Add a new book</h3><p>Introduce a new title to your catalogue.</p></div><button class="close-btn" data-close aria-label="Close" data-icon="x"></button></div><form id="bookForm"><div class="form-grid"><div class="field wide"><label for="bookTitle">Book title</label><input id="bookTitle" required maxlength="200" placeholder="e.g. The Midnight Library"></div><div class="field wide"><label for="bookAuthor">Author</label><input id="bookAuthor" required maxlength="150" placeholder="Author's full name"></div><div class="field"><label for="bookIsbn">ISBN</label><input id="bookIsbn" required maxlength="50" placeholder="978-..."></div><div class="field"><label for="bookCopies">Copies</label><input id="bookCopies" type="number" required min="1" value="1"></div></div><div class="modal-actions"><button type="button" class="secondary-btn" data-close>Cancel</button><button type="submit" class="primary-btn">Add to catalogue</button></div></form></div></div>
+  <div class="modal-backdrop" id="memberModal"><div class="modal"><div class="modal-head"><div><h3>Register a member</h3><p>Welcome a new reader to the library.</p></div><button class="close-btn" data-close aria-label="Close" data-icon="x"></button></div><form id="memberForm"><div class="form-grid"><div class="field wide"><label for="memberName">Full name</label><input id="memberName" required maxlength="150" placeholder="Member's full name"></div><div class="field wide"><label for="memberEmail">Email address</label><input id="memberEmail" type="email" required maxlength="150" placeholder="reader@example.com"></div><div class="field wide"><label for="memberPhone">Phone number</label><input id="memberPhone" required maxlength="20" placeholder="+1 234 567 890"></div></div><div class="modal-actions"><button type="button" class="secondary-btn" data-close>Cancel</button><button type="submit" class="primary-btn">Register member</button></div></form></div></div>
+  <div class="toast-stack" id="toasts"></div>
+
+  <script>
+    const icons = {
+      'book-open':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.7 5.4A2.4 2.4 0 0 1 5.1 3H9a3 3 0 0 1 3 3v15a3 3 0 0 0-3-3H2.7z"/><path d="M21.3 5.4A2.4 2.4 0 0 0 18.9 3H15a3 3 0 0 0-3 3v15a3 3 0 0 1 3-3h6.3z"/></svg>',
+      grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>',
+      books:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h3v18H6a2 2 0 0 1-2-1.5Z"/><path d="M9 5h5v16H9M14 7l4-2 3 14-4 1.2L14 7Z"/></svg>',
+      users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2.5 21a6.5 6.5 0 0 1 13 0M16 5.2a4 4 0 0 1 0 7.6M17.5 15.2A6.5 6.5 0 0 1 21.5 21"/></svg>',
+      repeat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>',
+      layers:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></svg>',
+      search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
+      plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+      trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></svg>',
+      mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+      phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-4-2-2 2c-3.5-1.5-6.5-4.5-8-8l2-2-2-4Z"/></svg>',
+      x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>',
+      menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+      'arrow-up-right':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 17 17 7M7 7h10v10"/></svg>',
+      check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 12 4 4L19 6"/></svg>',
+      alert:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 17h.01"/></svg>'
+    };
+    document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icons[el.dataset.icon] || '');
+
+    const state = { books: [], members: [], transactions: [] };
+    const palette = ['linear-gradient(145deg,#2c6749,#163a27)','linear-gradient(145deg,#bd7d35,#74451c)','linear-gradient(145deg,#49617b,#27384c)','linear-gradient(145deg,#7e4d4d,#452b2b)','linear-gradient(145deg,#675080,#382d4a)'];
+    const $ = selector => document.querySelector(selector);
+    const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+    const fmtDate = value => new Intl.DateTimeFormat('en', {day:'2-digit', month:'short', year:'numeric'}).format(new Date(value));
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, { headers: {'Content-Type':'application/json', ...(options.headers || {})}, ...options });
+      if (!response.ok) {
+        let message = 'Something went wrong';
+        try { const body = await response.json(); message = body.detail || body.message || message; } catch (_) {}
+        throw new Error(message);
+      }
+      return response.status === 204 ? null : response.json();
+    }
+
+    async function loadData() {
+      try {
+        const [books, members] = await Promise.all([api('/books/'), api('/members/')]);
+        state.books = books; state.members = members;
+        const batches = await Promise.all(members.map(member => api(`/transactions/member/${member.member_id}`)));
+        state.transactions = batches.flat().sort((a,b) => new Date(b.issue_date) - new Date(a.issue_date));
+        renderAll();
+      } catch (error) { toast(error.message, true); }
+    }
+
+    function renderAll() { renderStats(); renderBooks(); renderMembers(); renderTransactions(); fillSelects(); }
+    function renderStats() {
+      const totalCopies = state.books.reduce((sum,b) => sum + b.total_copies, 0);
+      const available = state.books.reduce((sum,b) => sum + b.available_copies, 0);
+      const active = state.transactions.filter(t => t.status !== 'returned').length;
+      $('#totalTitles').textContent = state.books.length; $('#totalCopies').textContent = totalCopies;
+      $('#totalMembers').textContent = state.members.length; $('#activeLoans').textContent = active;
+      $('#availableCount').textContent = available; $('#borrowedCount').textContent = Math.max(0, totalCopies - available);
+      const pct = totalCopies ? Math.round(available / totalCopies * 100) : 0;
+      $('#availabilityPct').textContent = `${pct}%`; $('#availabilityRing').style.setProperty('--pct', pct);
+      const recent = state.transactions.slice(0, 5);
+      $('#recentLoans').innerHTML = recent.length ? recent.map(t => {
+        const book = state.books.find(b => b.book_id === t.book_id); const member = state.members.find(m => m.member_id === t.member_id);
+        return `<div class="loan-row"><div class="book-tile">${icons['book-open']}</div><div><div class="row-title">${esc(book?.title || `Book #${t.book_id}`)}</div><div class="row-meta">${esc(member?.name || `Member #${t.member_id}`)} · Due ${fmtDate(t.due_date)}</div></div><span class="status ${statusClass(t)}">${esc(t.status)}</span></div>`;
+      }).join('') : emptyHtml('No circulation yet', 'Issued books will appear here.');
+    }
+
+    function renderBooks() {
+      const q = $('#bookSearch').value.trim().toLowerCase();
+      const books = state.books.filter(b => [b.title,b.author,b.isbn].some(v => v.toLowerCase().includes(q)));
+      $('#bookGrid').innerHTML = books.length ? books.map((b,i) => `<article class="catalog-card"><span class="card-index">${String(i+1).padStart(2,'0')}</span><div class="cover" style="--cover:${palette[b.book_id % palette.length]}"><span>${esc(b.title.charAt(0).toUpperCase())}</span></div><div class="catalog-title">${esc(b.title)}</div><div class="catalog-author">by ${esc(b.author)}</div><div class="card-footer"><div class="copies"><strong>${b.available_copies} of ${b.total_copies}</strong>copies available</div><button class="icon-btn" aria-label="Delete ${esc(b.title)}" onclick="deleteBook(${b.book_id})">${icons.trash}</button></div></article>`).join('') : emptyHtml('No books found', q ? 'Try a different search.' : 'Add the first title to your collection.');
+    }
+
+    function renderMembers() {
+      const q = $('#memberSearch').value.trim().toLowerCase();
+      const members = state.members.filter(m => [m.name,m.email,m.phone].some(v => String(v).toLowerCase().includes(q)));
+      $('#memberGrid').innerHTML = members.length ? members.map(m => `<article class="member-card"><div class="member-top"><div class="avatar">${initials(m.name)}</div><button class="icon-btn" aria-label="Delete ${esc(m.name)}" onclick="deleteMember(${m.member_id})">${icons.trash}</button></div><div class="member-name">${esc(m.name)}</div><div class="member-id">MEMBER · ${String(m.member_id).padStart(4,'0')}</div><div class="contact"><div class="contact-row">${icons.mail}<span>${esc(m.email)}</span></div><div class="contact-row">${icons.phone}<span>${esc(m.phone || 'No phone provided')}</span></div></div></article>`).join('') : emptyHtml('No members found', q ? 'Try a different search.' : 'Register your first library member.');
+    }
+
+    function renderTransactions() {
+      $('#transactionCount').textContent = `${state.transactions.length} record${state.transactions.length === 1 ? '' : 's'}`;
+      $('#transactionTable').innerHTML = state.transactions.length ? state.transactions.map(t => {
+        const book = state.books.find(b => b.book_id === t.book_id); const member = state.members.find(m => m.member_id === t.member_id);
+        return `<tr><td><strong>${esc(book?.title || `Book #${t.book_id}`)}</strong></td><td>${esc(member?.name || `Member #${t.member_id}`)}</td><td>${fmtDate(t.issue_date)}</td><td>${fmtDate(t.due_date)}</td><td><span class="status ${statusClass(t)}">${esc(t.status)}</span></td><td>${t.status !== 'returned' ? `<button class="return-btn" onclick="returnBook(${t.transaction_id})">Return</button>` : ''}</td></tr>`;
+      }).join('') : `<tr><td colspan="6">${emptyHtml('No transactions yet', 'Issue a book to begin the circulation history.')}</td></tr>`;
+    }
+
+    function fillSelects() {
+      const bookValue = $('#issueBook').value, memberValue = $('#issueMember').value;
+      $('#issueBook').innerHTML = '<option value="">Choose an available book</option>' + state.books.filter(b => b.available_copies > 0).map(b => `<option value="${b.book_id}">${esc(b.title)} · ${b.available_copies} available</option>`).join('');
+      $('#issueMember').innerHTML = '<option value="">Choose a member</option>' + state.members.map(m => `<option value="${m.member_id}">${esc(m.name)}</option>`).join('');
+      $('#issueBook').value = bookValue; $('#issueMember').value = memberValue;
+    }
+
+    function statusClass(t) { return t.status === 'returned' ? 'returned' : new Date(t.due_date) < new Date() ? 'overdue' : ''; }
+    function initials(name) { return name.split(/\s+/).slice(0,2).map(x => x[0]).join('').toUpperCase(); }
+    function emptyHtml(title, copy) { return `<div class="empty"><div class="empty-icon">${icons['book-open']}</div><strong>${title}</strong>${copy}</div>`; }
+    function setBusy(form, busy) { const button = form.querySelector('[type="submit"]'); button.disabled = busy; button.style.opacity = busy ? '.65' : '1'; }
+
+    function toast(message, error = false) {
+      const node = document.createElement('div'); node.className = `toast${error ? ' error' : ''}`; node.innerHTML = `${icons[error ? 'alert' : 'check']}<span>${esc(message)}</span>`;
+      $('#toasts').append(node); setTimeout(() => { node.style.opacity = '0'; node.style.transform = 'translateY(8px)'; setTimeout(() => node.remove(), 250); }, 3200);
+    }
+    function openModal(id) { document.getElementById(id).classList.add('open'); setTimeout(() => document.getElementById(id).querySelector('input')?.focus(), 200); }
+    function closeModals() { document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open')); }
+    function showView(name) {
+      document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `${name}View`));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+      const titles = {dashboard: greeting(), books:'The collection.', members:'Your community.', circulation:'Keep stories moving.'};
+      $('#pageTitle').textContent = titles[name]; document.body.classList.remove('menu-open'); window.scrollTo({top:0, behavior:'smooth'});
+    }
+    function greeting() { const hour = new Date().getHours(); return hour < 12 ? 'Good morning.' : hour < 18 ? 'Good afternoon.' : 'Good evening.'; }
+
+    window.deleteBook = async id => {
+      const book = state.books.find(b => b.book_id === id); if (!confirm(`Remove “${book?.title || 'this book'}” from the catalogue?`)) return;
+      try { await api(`/books/${id}`, {method:'DELETE'}); toast('Book removed from the catalogue'); await loadData(); } catch(e) { toast(e.message, true); }
+    };
+    window.deleteMember = async id => {
+      const member = state.members.find(m => m.member_id === id); if (!confirm(`Remove ${member?.name || 'this member'}?`)) return;
+      try { await api(`/members/${id}`, {method:'DELETE'}); toast('Member removed successfully'); await loadData(); } catch(e) { toast(e.message, true); }
+    };
+    window.returnBook = async id => {
+      try { await api(`/transactions/return/${id}`, {method:'POST'}); toast('Book returned successfully'); await loadData(); } catch(e) { toast(e.message, true); }
+    };
+
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+    document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => showView(b.dataset.go)));
+    document.querySelectorAll('[data-modal]').forEach(b => b.addEventListener('click', () => openModal(b.dataset.modal)));
+    document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeModals));
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModals(); }));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
+    $('.mobile-menu').addEventListener('click', () => document.body.classList.toggle('menu-open'));
+    $('#bookSearch').addEventListener('input', renderBooks); $('#memberSearch').addEventListener('input', renderMembers);
+
+    $('#bookForm').addEventListener('submit', async e => {
+      e.preventDefault(); setBusy(e.target, true);
+      try { await api('/books/', {method:'POST', body:JSON.stringify({title:$('#bookTitle').value.trim(), author:$('#bookAuthor').value.trim(), isbn:$('#bookIsbn').value.trim(), total_copies:Number($('#bookCopies').value)})}); e.target.reset(); $('#bookCopies').value = 1; closeModals(); toast('Book added to the catalogue'); await loadData(); }
+      catch(error) { toast(error.message, true); } finally { setBusy(e.target, false); }
+    });
+    $('#memberForm').addEventListener('submit', async e => {
+      e.preventDefault(); setBusy(e.target, true);
+      try { await api('/members/', {method:'POST', body:JSON.stringify({name:$('#memberName').value.trim(), email:$('#memberEmail').value.trim(), phone:$('#memberPhone').value.trim()})}); e.target.reset(); closeModals(); toast('New member registered'); await loadData(); }
+      catch(error) { toast(error.message, true); } finally { setBusy(e.target, false); }
+    });
+    $('#issueForm').addEventListener('submit', async e => {
+      e.preventDefault(); setBusy(e.target, true);
+      try { await api('/transactions/issue', {method:'POST', body:JSON.stringify({book_id:Number($('#issueBook').value), member_id:Number($('#issueMember').value)})}); e.target.reset(); toast('Book issued successfully'); await loadData(); }
+      catch(error) { toast(error.message, true); } finally { setBusy(e.target, false); }
+    });
+
+    $('#today').textContent = new Intl.DateTimeFormat('en', {weekday:'long', day:'numeric', month:'long'}).format(new Date());
+    $('#pageTitle').textContent = greeting();
+    loadData();
+  </script>
+</body>
+</html>
